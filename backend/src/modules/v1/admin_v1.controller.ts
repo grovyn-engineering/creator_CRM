@@ -315,6 +315,25 @@ export async function approveApplication(req: Request, res: Response) {
         );
       }
 
+      const locationParts = app.locationLabel.split(",").map((s) => s.trim()).filter(Boolean);
+      const parsedCity = locationParts[0] || "Raipur";
+      const parsedDistrict =
+        locationParts.length >= 3 ? locationParts[1]! : locationParts[0] || "Raipur";
+
+      const receivedOutbox = await tx.outboxEvent.findFirst({
+        where: {
+          eventType: "APPLICATION_RECEIVED",
+          payload: { path: ["applicationId"], equals: app.id },
+        },
+        select: { payload: true },
+      });
+      const submittedPhone =
+        receivedOutbox?.payload &&
+        typeof receivedOutbox.payload === "object" &&
+        !Array.isArray(receivedOutbox.payload)
+          ? (receivedOutbox.payload as Record<string, unknown>).phone
+          : undefined;
+
       await tx.creatorProfile.upsert({
         where: { userId: app.userId },
         create: {
@@ -323,10 +342,21 @@ export async function approveApplication(req: Request, res: Response) {
           slug: app.fullName.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + app.reference.slice(-4).toLowerCase(),
           fullName: app.fullName,
           displayName: app.fullName,
+          bio: app.intro || null,
           primaryCategory: app.primaryCategory,
-          city: app.locationLabel.split(",")[0]?.trim() || "Raipur",
-          district: app.locationLabel.split(",")[0]?.trim() || "Raipur",
-          socialLinks: app.instagramHandle ? { instagram: app.instagramHandle } : undefined,
+          city: parsedCity,
+          district: parsedDistrict,
+          socialLinks:
+            app.instagramHandle || app.otherLink
+              ? {
+                  ...(app.instagramHandle ? { instagram: app.instagramHandle } : {}),
+                  ...(app.otherLink ? { portfolio: app.otherLink } : {}),
+                }
+              : undefined,
+          collaborationPreferences:
+            typeof submittedPhone === "string" && submittedPhone
+              ? { contactPhone: submittedPhone }
+              : undefined,
           registrationState: "APPROVED",
           isPublic: true,
         },

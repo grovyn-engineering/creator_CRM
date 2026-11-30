@@ -53,8 +53,10 @@ function CreatorDirectoryContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const [query, setQuery] = useState(searchParams.get("query") || "");
-  const [selectedCategory, setSelectedCategory] = useState(searchParams.get("category") || "All");
+  const [query, setQuery] = useState(searchParams.get("query") || searchParams.get("q") || "");
+  const [selectedCategory, setSelectedCategory] = useState(
+    searchParams.get("category") || searchParams.get("cat") || "All"
+  );
   const [selectedCity, setSelectedCity] = useState(searchParams.get("city") || "All Cities");
   const [page, setPage] = useState(1);
 

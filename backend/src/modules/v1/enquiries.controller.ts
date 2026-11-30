@@ -8,38 +8,81 @@ export async function submitBrandEnquiry(req: Request, res: Response) {
     source = "creator.grovyn.in",
     businessName,
     brandName,
+    company,
     contactPerson,
     contactName,
+    name,
     email,
     workEmail,
     phone,
     businessType = "DIRECT_BRAND",
     websiteUrl,
+    website,
     locationLabel,
+    city,
     collaborationType,
+    creatorCategory,
     budgetRange,
+    budget,
+    timeline,
     message,
     industry = "Brand Collaboration",
+    website_hp,
   } = req.body || {};
 
-  const resolvedBusinessName = (businessName || brandName || "").trim();
-  const resolvedContactPerson = (contactPerson || contactName || "").trim();
+  if (website_hp && String(website_hp).trim().length > 0) {
+    res.status(400).json({ error: { code: "BAD_REQUEST", message: "Invalid submission." } });
+    return;
+  }
+
+  const resolvedBusinessName = (businessName || brandName || company || "").trim();
+  const resolvedContactPerson = (contactPerson || contactName || name || "").trim();
   const resolvedEmail = (email || workEmail || "").trim().toLowerCase();
-  const resolvedMessage = (message || "").trim();
+  const rawMessage = (message || "").trim();
+  const resolvedMessage =
+    timeline && typeof timeline === "string" && timeline.trim()
+      ? `${rawMessage}\n\nTimeline: ${timeline.trim()}`
+      : rawMessage;
+  const resolvedWebsiteUrl = websiteUrl || website;
+  const resolvedLocationLabel = locationLabel || city;
+  const resolvedCollaborationType = collaborationType || creatorCategory;
+  const resolvedBudgetRange = budgetRange || budget;
+  const cleanPhone =
+    typeof phone === "string" ? phone.replace(/[\s-]/g, "").trim() : "";
 
   // 1. Validation
   const errors: Record<string, string> = {};
 
   if (!resolvedBusinessName || resolvedBusinessName.length > 120) {
     errors.businessName = "Business or brand name is required (1-120 characters).";
+    errors.company = errors.businessName;
   }
   if (!resolvedContactPerson || resolvedContactPerson.length > 80) {
     errors.contactPerson = "Contact person name is required (1-80 characters).";
+    errors.name = errors.contactPerson;
   }
   if (!resolvedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resolvedEmail)) {
     errors.email = "Please enter a valid work email address.";
   }
-  if (!resolvedMessage || resolvedMessage.length < 10 || resolvedMessage.length > 2000) {
+  if (cleanPhone && !/^(\+91)?[6-9]\d{9}$/.test(cleanPhone) && !/^\+\d{8,15}$/.test(cleanPhone)) {
+    errors.phone = "Please enter a valid phone number, or leave it empty.";
+  }
+  if (city !== undefined && (!resolvedLocationLabel || String(resolvedLocationLabel).trim().length < 2)) {
+    errors.city = "Please enter your city.";
+  }
+  if (industry !== undefined && (!industry || String(industry).trim().length === 0)) {
+    errors.industry = "Please choose your industry.";
+  }
+  if (creatorCategory !== undefined && (!creatorCategory || String(creatorCategory).trim().length === 0)) {
+    errors.creatorCategory = "Please choose the creators you need.";
+  }
+  if (budget !== undefined && (!budget || String(budget).trim().length === 0)) {
+    errors.budget = "Please choose a budget range.";
+  }
+  if (timeline !== undefined && (!timeline || String(timeline).trim().length === 0)) {
+    errors.timeline = "Please choose when you need this.";
+  }
+  if (!rawMessage || rawMessage.length < 10 || rawMessage.length > 2000) {
     errors.message = "Message must be between 10 and 2000 characters.";
   }
 
@@ -61,6 +104,7 @@ export async function submitBrandEnquiry(req: Request, res: Response) {
     });
     if (existing) {
       res.status(200).json({
+        reference: existing.reference,
         data: {
           reference: existing.reference,
           status: existing.status,
@@ -111,13 +155,13 @@ export async function submitBrandEnquiry(req: Request, res: Response) {
         businessName: resolvedBusinessName,
         contactPerson: resolvedContactPerson,
         email: resolvedEmail,
-        phone: phone ? String(phone).trim() : null,
+        phone: cleanPhone || null,
         industry: String(industry),
-        budgetRange: budgetRange ? String(budgetRange).trim() : null,
+        budgetRange: resolvedBudgetRange ? String(resolvedBudgetRange).trim() : null,
         businessType: String(businessType),
-        websiteUrl: websiteUrl ? String(websiteUrl).trim() : null,
-        locationLabel: locationLabel ? String(locationLabel).trim() : null,
-        collaborationType: collaborationType ? String(collaborationType).trim() : null,
+        websiteUrl: resolvedWebsiteUrl ? String(resolvedWebsiteUrl).trim() : null,
+        locationLabel: resolvedLocationLabel ? String(resolvedLocationLabel).trim() : null,
+        collaborationType: resolvedCollaborationType ? String(resolvedCollaborationType).trim() : null,
         message: resolvedMessage,
         source: String(source),
         status: "NEW",
@@ -142,6 +186,7 @@ export async function submitBrandEnquiry(req: Request, res: Response) {
   });
 
   res.status(201).json({
+    reference: enquiry.reference,
     data: {
       reference: enquiry.reference,
       status: enquiry.status,

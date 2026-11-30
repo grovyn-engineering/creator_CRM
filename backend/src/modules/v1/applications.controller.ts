@@ -22,14 +22,35 @@ export async function submitCreatorApplication(req: Request, res: Response) {
     submissionId,
     source = "creator.grovyn.in",
     name,
+    fullName,
     email,
     category,
     location,
+    city,
     instagram,
     link,
+    otherLink,
     intro,
+    phone,
     consent,
+    consentVersion,
+    ageConfirmed,
+    website_hp,
   } = req.body || {};
+
+  if (website_hp && String(website_hp).trim().length > 0) {
+    res.status(400).json({ error: { code: "BAD_REQUEST", message: "Invalid submission." } });
+    return;
+  }
+
+  const resolvedName = typeof fullName === "string" && fullName.trim() ? fullName : name;
+  const resolvedLink = typeof otherLink === "string" && otherLink.trim() ? otherLink : link;
+  const resolvedAgeConfirmed = ageConfirmed === undefined ? true : ageConfirmed === true;
+  const resolvedConsent =
+    consent === true ||
+    (typeof consentVersion === "string" && consentVersion.trim().length > 0);
+  const cleanPhone =
+    typeof phone === "string" ? phone.replace(/[\s-]/g, "").trim() : "";
 
   // 1. Check registration mode setting
   const modeSetting = await prisma.platformSetting.findUnique({
@@ -52,8 +73,9 @@ export async function submitCreatorApplication(req: Request, res: Response) {
   if (!submissionId || typeof submissionId !== "string") {
     errors.submissionId = "A unique submission ID is required.";
   }
-  if (!name || typeof name !== "string" || name.trim().length === 0 || name.trim().length > 80) {
-    errors.name = "Full name is required (1-80 characters).";
+  if (!resolvedName || typeof resolvedName !== "string" || resolvedName.trim().length < 2 || resolvedName.trim().length > 80) {
+    errors.name = "Full name is required (2-80 characters).";
+    errors.fullName = errors.name;
   }
   if (!email || typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
     errors.email = "Please enter a valid email address.";
@@ -64,14 +86,36 @@ export async function submitCreatorApplication(req: Request, res: Response) {
   if (!location || typeof location !== "string") {
     errors.location = "Please select your city or district.";
   }
-  if (!instagram || typeof instagram !== "string" || instagram.trim().length === 0) {
-    errors.instagram = "Instagram username or handle is mandatory.";
+  const rawIg = typeof instagram === "string" ? instagram.trim() : "";
+  let normalisedIg = "";
+  if (rawIg) {
+    const m = rawIg.match(/instagram\.com\/([A-Za-z0-9._]{1,30})/i);
+    const handle = m ? m[1]! : rawIg.replace(/^@+/, "");
+    if (!/^[A-Za-z0-9._]{1,30}$/.test(handle)) {
+      errors.instagram = "That doesn't look like an Instagram handle. Use letters, numbers, dots or underscores.";
+    } else {
+      normalisedIg = handle.toLowerCase();
+    }
   }
-  if (consent !== true) {
+  const rawLink = typeof resolvedLink === "string" ? resolvedLink.trim() : "";
+  if (rawLink && !/^https?:\/\/\S+\.\S+/.test(rawLink)) {
+    errors.otherLink = "Please enter a full link starting with https://";
+    errors.link = errors.otherLink;
+  } else if (!rawIg && !rawLink) {
+    errors.instagram = "Please add your Instagram handle or a link to your work.";
+    errors.otherLink = errors.instagram;
+  }
+  if (cleanPhone && !/^(\+91)?[6-9]\d{9}$/.test(cleanPhone) && !/^\+\d{8,15}$/.test(cleanPhone)) {
+    errors.phone = "Please enter a valid phone number, or leave it empty.";
+  }
+  if (!resolvedAgeConfirmed) {
+    errors.ageConfirmed = "Grovyn is currently open to creators aged 18 and over.";
+  }
+  if (!resolvedConsent) {
     errors.consent = "Consent is required to submit your application.";
   }
-  if (intro && typeof intro === "string" && intro.length > 280) {
-    errors.intro = "Introduction must be 280 characters or less.";
+  if (intro && typeof intro === "string" && intro.length > 300) {
+    errors.intro = "Introduction must be 300 characters or less.";
   }
 
   if (Object.keys(errors).length > 0) {
@@ -86,10 +130,12 @@ export async function submitCreatorApplication(req: Request, res: Response) {
   }
 
   const trimmedEmail = email.trim().toLowerCase();
-  const trimmedName = name.trim();
-  const cleanInstagram = instagram
-    ? String(instagram).trim().replace(/^@+/, "")
-    : null;
+  const trimmedName = resolvedName.trim();
+  const cleanInstagram = normalisedIg || null;
+  const resolvedLocation =
+    city && typeof city === "string" && city.trim()
+      ? `${city.trim()}, ${location.trim()}`
+      : location.trim();
 
   // 3. Idempotent replay by submissionId
   const existingBySubId = await prisma.creatorApplication.findUnique({
@@ -97,6 +143,7 @@ export async function submitCreatorApplication(req: Request, res: Response) {
   });
   if (existingBySubId) {
     res.status(200).json({
+      reference: existingBySubId.reference,
       data: {
         reference: existingBySubId.reference,
         status: existingBySubId.status,
@@ -120,7 +167,7 @@ export async function submitCreatorApplication(req: Request, res: Response) {
 
   if (existingUser && existingUser.creatorApplications.length > 0) {
     const latestApp = existingUser.creatorApplications[0]!;
-    if (["SUBMITTED", "UNDER_REVIEW", "INFO_REQUESTED", "APPROVED"].includes(latestApp.status)) {
+    if (["SUBMITTED", "UNDER_REVIEW", "INFO_REQUESTED", "ADDITIONAL_INFORMATION_REQUIRED", "APPROVED"].includes(latestApp.status)) {
       res.status(409).json({
         error: {
           code: "APPLICATION_EXISTS",
@@ -171,11 +218,12 @@ export async function submitCreatorApplication(req: Request, res: Response) {
         fullName: trimmedName,
         emailSnapshot: trimmedEmail,
         primaryCategory: category.trim(),
-        locationLabel: location.trim(),
+        locationLabel: resolvedLocation,
         instagramHandle: cleanInstagram,
-        otherLink: link ? String(link).trim() : null,
+        otherLink: rawLink || null,
         intro: intro ? String(intro).trim() : null,
-        consentVersion: "2026-11-v1",
+        ageConfirmed: resolvedAgeConfirmed,
+        consentVersion: typeof consentVersion === "string" ? consentVersion : "2026-11-v1",
         source: String(source),
         ipHmac,
         userAgent,
@@ -189,7 +237,9 @@ export async function submitCreatorApplication(req: Request, res: Response) {
         fromStatus: null,
         toStatus: "SUBMITTED",
         actorType: "PUBLIC",
-        note: "Application submitted from landing page",
+        note: cleanPhone
+          ? `Application submitted from ${source} (phone: ${cleanPhone})`
+          : `Application submitted from ${source}`,
       },
     });
 
@@ -215,6 +265,7 @@ export async function submitCreatorApplication(req: Request, res: Response) {
           applicationId: app.id,
           reference: app.reference,
           email: trimmedEmail,
+          phone: cleanPhone || null,
           claimToken: claimRawToken,
         },
         status: "PENDING",
@@ -225,6 +276,7 @@ export async function submitCreatorApplication(req: Request, res: Response) {
   });
 
   res.status(201).json({
+    reference: result.reference,
     data: {
       reference: result.reference,
       status: result.status,

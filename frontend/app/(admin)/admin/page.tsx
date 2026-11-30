@@ -475,9 +475,19 @@ export default function AdminPortalPage() {
                 className="p-4 rounded-xl border border-slate-800 bg-[#171a26] hover:border-slate-700 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-white text-sm">{enq.brandName || enq.companyName}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-white text-sm">
+                      {enq.businessName || enq.brandName || enq.companyName || "Brand Client"}
+                    </span>
+                    {enq.contactPerson && (
+                      <span className="text-[11px] text-slate-300">· {enq.contactPerson}</span>
+                    )}
                     <span className="text-[11px] text-slate-400">({enq.email})</span>
+                    {enq.budgetRange && (
+                      <span className="text-[10px] rounded bg-slate-800 px-2 py-0.5 text-slate-300">
+                        {enq.budgetRange}
+                      </span>
+                    )}
                   </div>
                   {enq.message && <p className="text-xs text-slate-300 mt-1 line-clamp-2">{enq.message}</p>}
                 </div>

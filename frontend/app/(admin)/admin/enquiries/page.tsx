@@ -100,17 +100,55 @@ export default function EnquiriesPage() {
                     <Building2 className="size-4.5" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-white text-base">{enq.brandName || enq.companyName || "Brand Client"}</h3>
-                    <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-bold text-white text-base">
+                        {enq.businessName || enq.brandName || enq.companyName || "Brand Client"}
+                      </h3>
+                      {enq.reference && (
+                        <span className="font-mono text-[11px] text-indigo-300 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">
+                          {enq.reference}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-0.5">
+                      {enq.contactPerson && <span className="text-slate-300 font-medium">{enq.contactPerson} ·</span>}
                       <Mail className="size-3 text-slate-500" />
                       <span>{enq.email || "No email"}</span>
-                      {enq.phone && <span className="text-slate-600">· {enq.phone}</span>}
+                      {enq.phone && <span className="text-slate-500">· {enq.phone}</span>}
                     </div>
                   </div>
                 </div>
 
+                <div className="flex flex-wrap gap-2 text-[11px] text-slate-300">
+                  {enq.industry && (
+                    <span className="rounded-lg bg-[#171a26] border border-slate-800 px-2.5 py-1">
+                      Industry: {enq.industry}
+                    </span>
+                  )}
+                  {enq.locationLabel && (
+                    <span className="rounded-lg bg-[#171a26] border border-slate-800 px-2.5 py-1">
+                      City: {enq.locationLabel}
+                    </span>
+                  )}
+                  {enq.collaborationType && (
+                    <span className="rounded-lg bg-[#171a26] border border-slate-800 px-2.5 py-1">
+                      Creators: {enq.collaborationType}
+                    </span>
+                  )}
+                  {enq.budgetRange && (
+                    <span className="rounded-lg bg-[#171a26] border border-slate-800 px-2.5 py-1">
+                      Budget: {enq.budgetRange}
+                    </span>
+                  )}
+                  {enq.websiteUrl && (
+                    <span className="rounded-lg bg-[#171a26] border border-slate-800 px-2.5 py-1">
+                      Web/IG: {enq.websiteUrl}
+                    </span>
+                  )}
+                </div>
+
                 {enq.message && (
-                  <div className="rounded-xl bg-[#171a26] border border-slate-800/60 p-3.5 text-xs text-slate-300 leading-relaxed">
+                  <div className="rounded-xl bg-[#171a26] border border-slate-800/60 p-3.5 text-xs text-slate-300 leading-relaxed whitespace-pre-line">
                     {enq.message}
                   </div>
                 )}
